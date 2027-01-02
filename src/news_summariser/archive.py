@@ -19,6 +19,7 @@ from news_summariser.models import (
 )
 from news_summariser.render import side_framings
 from news_summariser.selection import Side
+from news_summariser.urls import url_hash
 
 ARCHIVE_DIR = Path("data/archive")
 
@@ -115,3 +116,26 @@ def append_story(entry: ArchivedStory, folder: Path = ARCHIVE_DIR) -> None:
         if path.exists():
             os.truncate(path, size)
         raise
+
+
+def load_stories(folder: Path = ARCHIVE_DIR) -> list[ArchivedStory]:
+    """Read every archived story, oldest file first."""
+    return [
+        ArchivedStory.model_validate_json(line)
+        for path in sorted(folder.glob("*.jsonl"))
+        # Not splitlines(): it also splits on characters such as U+2028 that JSON leaves alone.
+        for line in path.read_text(encoding="utf-8").split("\n")
+        if line.strip()
+    ]
+
+
+def earliest_article(story: ArchivedStory) -> ArchivedArticle:
+    """The story's first article, whose headline stands in when there is no write-up."""
+    # story_id is the earliest article's url_hash, and the archive keeps no publishing times.
+    earliest = (a for a in story.articles if url_hash(a.url) == story.story_id)
+    return next(earliest, story.articles[0])
+
+
+def title_of(story: ArchivedStory) -> str:
+    """The headline readers saw: the write-up's, or else the earliest article's."""
+    return story.headline if story.headline is not None else earliest_article(story).headline

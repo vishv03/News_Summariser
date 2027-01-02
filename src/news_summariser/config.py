@@ -75,12 +75,13 @@ class ModelSettings(BaseModel):
 
 
 class Models(BaseModel):
-    """The model for each AI job (ADR 0003)."""
+    """The model for each AI job (ADR 0003, ADR 0011)."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     judge: ModelSettings
     summary: ModelSettings
+    ask: ModelSettings
 
 
 class Prices(BaseModel):
@@ -95,11 +96,12 @@ class Prices(BaseModel):
 
 
 class BudgetSettings(BaseModel):
-    """The monthly cap and the pre-flight estimate (ADR 0008)."""
+    """The monthly caps and the pre-flight estimate (ADR 0008, ADR 0011)."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     monthly_cap_usd: float = Field(gt=0)
+    ask_cap_usd: float = Field(gt=0)
     estimate_days: int = Field(ge=1)
     estimate_without_history_usd: float = Field(gt=0)
 
@@ -116,7 +118,11 @@ class Settings(BaseModel):
     @model_validator(mode="after")
     def _every_model_priced(self) -> "Settings":
         # A model with no price would be costed at $0, and the cap would never trip.
-        unpriced = {self.models.judge.id, self.models.summary.id} - self.prices.keys()
+        unpriced = {
+            self.models.judge.id,
+            self.models.summary.id,
+            self.models.ask.id,
+        } - self.prices.keys()
         if unpriced:
             raise ValueError(f"no prices for models: {sorted(unpriced)}")
         return self

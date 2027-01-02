@@ -40,16 +40,24 @@ committed and holds only small records: URL hashes, feed health and posted stori
 `data/cache.db` holds article titles and RSS summaries for 48 hours. It is gitignored and kept
 between runs with `actions/cache`, so article text and RSS summaries never enter the public repo.
 
-## Story archive and `ask` *([ADR 0010](adr/0010-story-archive-and-chroma.md))*
+## Story archive and `ask` *([ADR 0010](adr/0010-story-archive-and-chroma.md), [ADR 0011](adr/0011-ask-command.md))*
 - **Archive:** each story sent is added as one JSON line to `data/archive/YYYY-MM.jsonl`, which the
   workflow commits. It holds the write-up and each article's headline, outlet, lean score and link,
   never article text or RSS summaries. This is the only place outlets' headlines are committed.
   If the write-up failed, it holds the judge's facts and the takes shown in the message instead.
 - **If archiving fails** after a story is posted, the digest carries on and the run is marked failed
   at the end. The day still counts as done, so nothing is posted twice; that entry is lost.
-- **`ask`** *(planned)*: a local command that answers questions from past stories and links its sources. It
-  searches a Chroma index in `data/chroma/`, which is gitignored and can be rebuilt from the archive.
-  Chroma is an optional install that the daily workflow doesn't use.
+- **`ask`** is a local command that answers questions from past stories, in four steps:
+  1. **Index:** each story is split into headline + facts, headline + each side's framing, and
+     headline + what differs, because the embedding model reads only 128 tokens. The pieces go into a
+     Chroma index in `data/chroma/`, which is gitignored and updates itself from the archive.
+  2. **Search:** the closest pieces are grouped into the top 5 stories. `--search-only` stops here and
+     is free.
+  3. **Answer:** Haiku reads those stories in full and answers from them alone (`prompts/ask.md`).
+     If they don't cover the question, it says so and the closest stories are listed.
+  4. **Cite:** the API reports which section supports each claim, shown as numbered sources with
+     links. Code marks state media with 🏛, so the model never has to.
+- Chroma is an optional install (`uv sync --extra ask`) that the daily workflow doesn't use.
 
 ## Modules
 
@@ -68,6 +76,7 @@ between runs with `actions/cache`, so article text and RSS summaries never enter
 | `render.py`, `send.py` | Build and send messages ([ADR 0009](adr/0009-telegram-delivery-and-idempotent-posting.md)) | Claude |
 | `digest.py` | Run the whole digest; a re-run sends only what's missing | Claude |
 | `archive.py` | Add each posted story to the monthly archive files ([ADR 0010](adr/0010-story-archive-and-chroma.md)) | Claude |
+| `search.py`, `ask.py` | Search the archive and answer questions with sources ([ADR 0011](adr/0011-ask-command.md)) | Claude |
 | `issues.py` | Open and close GitHub Issues for broken feeds | Claude |
 
 ## Sources
@@ -224,7 +233,9 @@ offline). Then each story is one message:
   IDs, because Actions logs are public.
 
 ## Cost
-- AI budget is $4/month, tracked by `budget.py` ([ADR 0008](adr/0008-judge-summary-and-budget.md)).
+- AI budget is $4/month, tracked by `budget.py` ([ADR 0008](adr/0008-judge-summary-and-budget.md)):
+  $3.90 for the bot and $0.10 for `ask` ([ADR 0011](adr/0011-ask-command.md)). `ask` logs its spend in
+  `data/ask.db` on the computer it runs on, where the bot can't see it, so each has its own cap.
   Each API call adds a row to a `spend` table in `state.db`: model, purpose, token counts and cost,
   from a price table in `config/settings.yaml`.
 - Before a run's first paid call, month-to-date spend plus an estimate of the run (the most
@@ -248,8 +259,9 @@ offline). Then each story is one message:
 7. GDELT + `breaking.yml`: **v1.1**
 8. Always-on bot on student cloud credits, with `/more`, `/topic`, `/sources`: **v2**
 
-Being built separately from these steps: the story archive (built), then `ask`
-([ADR 0010](adr/0010-story-archive-and-chroma.md)).
+Built separately from these steps: the story archive and `ask`
+([ADR 0010](adr/0010-story-archive-and-chroma.md), [ADR 0011](adr/0011-ask-command.md)). Next for `ask`:
+about 30 test questions, once the archive has about 3 weeks of stories.
 
 ## Development workflow
 Each module is designed through questions and options, recorded in an ADR if it's

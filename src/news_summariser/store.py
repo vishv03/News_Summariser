@@ -1,4 +1,4 @@
-"""SQLite access for state.db (committed) and cache.db (article text, not committed)."""
+"""SQLite access: state.db (committed), cache.db (article text) and ask.db, both not committed."""
 
 import sqlite3
 from collections.abc import Iterable
@@ -22,6 +22,8 @@ from news_summariser.models import (
 
 STATE_PATH = Path("data/state.db")
 CACHE_PATH = Path("data/cache.db")
+# What `ask` has spent on this computer; the bot on GitHub never sees it (ADR 0011).
+ASK_PATH = Path("data/ask.db")
 
 # Dedupe needs to remember a URL for longer than any feed keeps listing it.
 SEEN_URL_RETENTION = timedelta(days=30)
@@ -33,7 +35,7 @@ POSTED_STORY_RETENTION = timedelta(days=30)
 SPEND_RETENTION = timedelta(days=30)
 DIGEST_DAY_RETENTION = timedelta(days=30)
 
-Kind = Literal["state", "cache"]
+Kind = Literal["state", "cache", "ask"]
 
 
 def _iso(dt: datetime) -> str:

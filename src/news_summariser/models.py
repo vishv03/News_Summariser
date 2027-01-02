@@ -57,7 +57,7 @@ class Story(BaseModel):
         return max(a.published_at for a in self.articles)
 
 
-SpendPurpose = Literal["judge", "summary", "breaking"]
+SpendPurpose = Literal["judge", "summary", "breaking", "ask"]
 
 
 class TokenUsage(BaseModel):

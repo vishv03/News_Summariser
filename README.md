@@ -78,7 +78,7 @@ The full design is in [docs/architecture.md](docs/architecture.md).
   headlines and links only. ([ADR 0005](docs/adr/0005-ingest-store-and-feed-health.md),
   [ADR 0010](docs/adr/0010-story-archive-and-chroma.md))
 
-All ten decision records, with the options considered, are in [docs/adr](docs/adr/README.md).
+All eleven decision records, with the options considered, are in [docs/adr](docs/adr/README.md).
 
 ## Try it
 
@@ -101,8 +101,24 @@ nothing and posts nothing. The first run downloads a language model of about 470
 | `digest` | Builds the digest and posts it to Telegram |
 | `ingest` | Fetches the feeds and stores new articles |
 | `feed-issues` | Opens or closes GitHub issues for broken feeds |
+| `ask "question"` | Answers from past stories, with sources (see below) |
 
 Put `uv run python -m news_summariser` before each one.
+
+### Ask about past stories
+
+Every posted story is kept in `data/archive/`. `ask` searches them by meaning with a local Chroma index,
+then Claude Haiku answers from the stories it found and cites the exact section behind each claim. If
+the archive doesn't cover the question, it says so.
+
+```bash
+uv sync --extra ask
+uv run python -m news_summariser ask --search-only "energy bill"
+uv run --env-file .env python -m news_summariser ask "How did each side cover the energy bill?"
+```
+
+`--search-only` lists the closest stories, and is free and needs no key. A full answer costs about $0.001,
+and `ask` stops at $0.10 a month. ([ADR 0011](docs/adr/0011-ask-command.md))
 
 ### Use your own keys
 
@@ -115,7 +131,7 @@ uv run --env-file .env python -m news_summariser digest --dry-run --live
 
 | Name | Needed for |
 |---|---|
-| `ANTHROPIC_API_KEY` | Real AI output |
+| `ANTHROPIC_API_KEY` | Real AI output, and `ask` |
 | `TELEGRAM_BOT_TOKEN` | Posting |
 | `TELEGRAM_CHAT_ID` | Posting (the group's id) |
 | `TELEGRAM_DIGEST_TOPIC_ID` | Posting (the topic inside the group) |
@@ -127,9 +143,9 @@ Actions secrets. The schedule is in [digest.yml](.github/workflows/digest.yml).
 
 ```
 config/               outlets with their usual lean, AI models, prices and budget
-prompts/              instructions for the judge and the write-up
+prompts/              instructions for the judge, the write-up and `ask`
 src/news_summariser/  the pipeline, one module per step
-tests/                166 tests; none call a paid API or post to Telegram
+tests/                186 tests; none call a paid API or post to Telegram
 docs/                 architecture and decision records
 data/state.db         links seen, feed health, posted stories and AI spend
 data/archive/         posted stories as monthly JSONL files

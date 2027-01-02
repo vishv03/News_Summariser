@@ -15,3 +15,4 @@ New ADRs start from [template.md](template.md) and take the next number.
 | [0008](0008-judge-summary-and-budget.md) | Judge, summary and budget: anthropic SDK, rubric structure, spend log in state.db | Accepted |
 | [0009](0009-telegram-delivery-and-idempotent-posting.md) | Telegram delivery: python-telegram-bot, per-story marks and a per-day record for safe re-runs | Accepted |
 | [0010](0010-story-archive-and-chroma.md) | Story archive and vector search: monthly JSONL files, indexed locally with Chroma | Accepted |
+| [0011](0011-ask-command.md) | `ask` command: search by section, Haiku 5.5, built-in citations, archive only, $0.10 a month | Accepted |

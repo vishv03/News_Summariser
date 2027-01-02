@@ -59,15 +59,22 @@ SETTINGS = {
     "models": {
         "judge": {"id": "claude-haiku-5-5", "effort": "medium"},
         "summary": {"id": "claude-sonnet-5-5", "effort": "low"},
+        "ask": {"id": "claude-haiku-5-5", "effort": "medium"},
     },
     "prices": {"claude-haiku-5-5": PRICES, "claude-sonnet-5-5": PRICES},
-    "budget": {"monthly_cap_usd": 4.0, "estimate_days": 7, "estimate_without_history_usd": 0.25},
+    "budget": {
+        "monthly_cap_usd": 3.9,
+        "ask_cap_usd": 0.1,
+        "estimate_days": 7,
+        "estimate_without_history_usd": 0.25,
+    },
 }
 
 
 def test_real_settings_file_loads() -> None:
     settings = load_settings()
-    assert settings.budget.monthly_cap_usd == 4.0
+    # The bot and `ask` can't see each other's spend, so their caps must share the $4 (ADR 0011).
+    assert settings.budget.monthly_cap_usd + settings.budget.ask_cap_usd == pytest.approx(4.0)
     assert settings.models.judge.id in settings.prices
 
 
@@ -81,6 +88,7 @@ def test_unpriced_model_rejected() -> None:
     ("section", "field", "value"),
     [
         ("budget", "monthly_cap_usd", 0),
+        ("budget", "ask_cap_usd", 0),
         ("budget", "estimate_days", 0),
         ("budget", "monthly_cap_usd_typo", 4.0),
     ],

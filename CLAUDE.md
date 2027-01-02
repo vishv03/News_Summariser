@@ -13,11 +13,12 @@ It is also a public portfolio project: code, decisions and history should be eas
   for the daily framing write-up. The bot calls the Anthropic API directly, not Claude Code.
 - Delivery: python-telegram-bot, send-only, group with Topics, URL buttons.
 - State: SQLite at `data/state.db`, committed back by the workflow.
+- `ask`: a local command that answers from `data/archive/` with Chroma and Haiku 5.5 (optional install).
 - Design overview, selection rules and build order: `docs/architecture.md`. Reasoning: `docs/adr/`.
   Keep `docs/architecture.md` up to date when a design decision changes.
 
 ## Commands
-- Install: `uv sync`
+- Install: `uv sync` (add `--extra ask` for the `ask` command)
 - Test: `uv run pytest -q`
 - Lint and format: `uv run ruff check . --fix` and `uv run ruff format .`
 - Type check: `uv run pyright`
@@ -81,5 +82,5 @@ section in the same change.
 - Respect paywalls and robots.txt. If full text isn't freely available, use the RSS summary.
 
 ## Budget
-- AI spend cap: $4/month, tracked in `budget.py`. When it's hit, send a headline-only digest and
-  log a warning. Never raise the cap without asking me.
+- AI spend cap: $4/month, tracked in `budget.py`: $3.90 for the bot and $0.10 for `ask`. When the
+  bot's is hit, send a headline-only digest and log a warning. Never raise the cap without asking me.

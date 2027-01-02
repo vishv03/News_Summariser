@@ -1,9 +1,12 @@
 """Command-line entry point: python -m news_summariser <command>."""
 
 import argparse
+import io
 import logging
+import sys
 from contextlib import closing
 
+from news_summariser.ask import run_ask
 from news_summariser.config import load_sources
 from news_summariser.digest import run_digest
 from news_summariser.ingest import run_ingest
@@ -77,6 +80,13 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser(
         "feed-issues", help="open or close GitHub Issues for feeds, from state.db's feed health"
     )
+    ask = commands.add_parser(
+        "ask", help="answer a question from past digest stories, with sources"
+    )
+    ask.add_argument("question")
+    ask.add_argument(
+        "--search-only", action="store_true", help="list the closest stories; free, no AI call"
+    )
     args = parser.parse_args(argv)
     _setup_logging()
 
@@ -88,4 +98,12 @@ def main(argv: list[str] | None = None) -> int:
         return run_digest(dry_run=args.dry_run, live=args.live)
     if args.command == "feed-issues":
         return _feed_issues()
+    if args.command == "ask":
+        # A person reads this output, so progress messages would only be in the way.
+        logging.getLogger().setLevel(logging.WARNING)
+        # Windows saves redirected output as cp1252, which can't hold 🏛 or many headlines: printing
+        # would crash after the answer was paid for.
+        if isinstance(sys.stdout, io.TextIOWrapper):
+            sys.stdout.reconfigure(encoding="utf-8")
+        return run_ask(args.question, search_only=args.search_only)
     parser.error(f"unknown command {args.command}")

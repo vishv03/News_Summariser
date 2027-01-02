@@ -18,6 +18,10 @@ __pycache__/
 # Article text cache: kept between runs by actions/cache, never committed (ADR 0005)
 data/cache.db
 
+# The ask command's search index and spend log, local to each computer (ADR 0010, ADR 0011)
+data/chroma/
+data/ask.db
+
 # Editors / OS
 .vscode/
 .idea/

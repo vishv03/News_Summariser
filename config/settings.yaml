@@ -12,6 +12,10 @@ models:
     id: claude-sonnet-5-5
     # Low keeps the daily write-up near $3/month; it reads the judge's output, not the articles.
     effort: low
+  ask:
+    id: claude-haiku-5-5
+    # Medium, like the judge: its prompt also has many rules to follow. About $0.001 a question.
+    effort: medium
 
 # USD per million tokens, copied from https://platform.claude.com/docs/en/about-claude/pricing
 # on 2026-10-31. Update by hand when Anthropic changes them; budget.py costs every call from these.
@@ -29,7 +33,10 @@ prices:
     cache_read: 0.10
 
 budget:
-  monthly_cap_usd: 4.00
+  # $4.00 a month in all (ADR 0011): the bot's cap, plus a separate one for `ask`, which runs on a
+  # person's computer and logs its spend there, where the bot can't see it.
+  monthly_cap_usd: 3.90
+  ask_cap_usd: 0.10
   # Pre-flight check: month-to-date + the most expensive day of the last N days must stay under
   # the cap, or the whole digest is headline-only.
   estimate_days: 7
