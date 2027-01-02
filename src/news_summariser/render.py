@@ -13,6 +13,8 @@ from news_summariser.models import (
     JudgedStory,
     Pick,
     RenderedMessage,
+    SideFraming,
+    Story,
     StoryWriteup,
 )
 
@@ -112,6 +114,38 @@ def _group(
     for a in story_articles:
         groups.setdefault(side_of(sources[a.source_id]), []).append(a)
     return groups
+
+
+def side_framings(
+    story: Story,
+    judged: JudgedStory | None,
+    writeup: StoryWriteup | None,
+    sources: Mapping[str, Source],
+) -> dict[Side, SideFraming]:
+    """Each covered side's framing line; a side is left out when there is nothing to show."""
+    groups = _group(story.articles, sources)
+    framings: dict[Side, SideFraming] = {}
+    for side in SIDES:
+        articles = groups.get(side)
+        if not articles:
+            continue
+        text = getattr(writeup, side) if writeup is not None else None
+        if text is not None:
+            framings[side] = SideFraming(text=text, is_take=False)
+            continue
+        # Sonnet failed (or left this side out): fall back to the judge's take on the article this
+        # side's button opens, or, if that one wasn't judged, on the side's strongest article that
+        # was.
+        judged_here = [a for a in articles if _judgment(a, judged) is not None]
+        if not judged_here:
+            continue
+        strongest = _strongest(articles, side, judged, sources)
+        if strongest not in judged_here:
+            strongest = _strongest(judged_here, side, judged, sources)
+        judgment = _judgment(strongest, judged)
+        if judgment is not None:
+            framings[side] = SideFraming(text=judgment.take, is_take=True)
+    return framings
 
 
 def _label(pick: Pick, sources: Mapping[str, Source]) -> str | None:
@@ -225,6 +259,7 @@ def _story_text(
     lines.append(f"📰 <b>{_esc(_clip(headline, clip))}</b>")
     lines.append(_esc(_clip(judged.facts, clip)))
     lines.append("")
+    framings = side_framings(story, judged, writeup, sources)
     for side in SIDES:
         articles = groups.get(side)
         if not articles:
@@ -232,21 +267,12 @@ def _story_text(
             if offline:
                 lines.append(offline)
             continue
-        framing = getattr(writeup, side) if writeup is not None else None
-        if framing is None:
-            # Sonnet failed (or left this side out): fall back to the judge's take on the
-            # article this side's button opens, or, if that one wasn't judged, on the side's
-            # strongest article that was.
-            judged_here = [a for a in articles if _judgment(a, judged) is not None]
-            if judged_here:
-                source_article = (
-                    strongest[side]
-                    if strongest[side] in judged_here
-                    else _strongest(judged_here, side, judged, sources)
-                )
-                judgment = _judgment(source_article, judged)
-                framing = judgment.take if judgment is not None else None
-        text = _esc(_clip(framing, clip)) if framing else "<i>no framing available</i>"
+        framing = framings.get(side)
+        text = (
+            _esc(_clip(framing.text, clip))
+            if framing is not None and framing.text
+            else "<i>no framing available</i>"
+        )
         lines.append(f"{ICON[side]} <b>{NAME[side]}:</b> {text}")
     if with_loaded:
         loaded = _loaded_line(strongest, judged, sources)

@@ -38,7 +38,18 @@ Both jobs share a `concurrency` group so they never write `state.db` at the same
 State is split in two ([ADR 0005](adr/0005-ingest-store-and-feed-health.md)). `data/state.db` is
 committed and holds only small records: URL hashes, feed health and posted stories.
 `data/cache.db` holds article titles and RSS summaries for 48 hours. It is gitignored and kept
-between runs with `actions/cache`, so outlets' text never enters the public repo.
+between runs with `actions/cache`, so article text and RSS summaries never enter the public repo.
+
+## Story archive and `ask` *([ADR 0010](adr/0010-story-archive-and-chroma.md))*
+- **Archive:** each story sent is added as one JSON line to `data/archive/YYYY-MM.jsonl`, which the
+  workflow commits. It holds the write-up and each article's headline, outlet, lean score and link,
+  never article text or RSS summaries. This is the only place outlets' headlines are committed.
+  If the write-up failed, it holds the judge's facts and the takes shown in the message instead.
+- **If archiving fails** after a story is posted, the digest carries on and the run is marked failed
+  at the end. The day still counts as done, so nothing is posted twice; that entry is lost.
+- **`ask`** *(planned)*: a local command that answers questions from past stories and links its sources. It
+  searches a Chroma index in `data/chroma/`, which is gitignored and can be rebuilt from the archive.
+  Chroma is an optional install that the daily workflow doesn't use.
 
 ## Modules
 
@@ -56,6 +67,7 @@ between runs with `actions/cache`, so outlets' text never enters the public repo
 | `budget.py` | Track spend and enforce the cap | Claude |
 | `render.py`, `send.py` | Build and send messages ([ADR 0009](adr/0009-telegram-delivery-and-idempotent-posting.md)) | Claude |
 | `digest.py` | Run the whole digest; a re-run sends only what's missing | Claude |
+| `archive.py` | Add each posted story to the monthly archive files ([ADR 0010](adr/0010-story-archive-and-chroma.md)) | Claude |
 | `issues.py` | Open and close GitHub Issues for broken feeds | Claude |
 
 ## Sources
@@ -197,7 +209,8 @@ offline). Then each story is one message:
   GitHub can re-run a job. A `digest_days` row per IST date records the header and how many
   stories of each kind were sent; each story's posted record is written right after its own send.
   A retry re-runs the pipeline, selection skips sent stories as repeats, and only the missing
-  slots go out. A day marked done is skipped. The workflow commits `state.db` even after a failure.
+  slots go out. A day marked done is skipped. The workflow commits `state.db` and `data/archive/`
+  even after a failure.
 - **Telegram errors:** flood waits are waited out; connection errors are retried; a timeout is
   never retried, because the message may have arrived. A rejected message skips that story; a
   removed bot or bad token stops the run. Any failure exits non-zero, so a re-run fills the gaps.
@@ -234,6 +247,9 @@ offline). Then each story is one message:
 6. ✅ Render + Telegram + `digest.yml`: **v1 ships** ([ADR 0009](adr/0009-telegram-delivery-and-idempotent-posting.md))
 7. GDELT + `breaking.yml`: **v1.1**
 8. Always-on bot on student cloud credits, with `/more`, `/topic`, `/sources`: **v2**
+
+Being built separately from these steps: the story archive (built), then `ask`
+([ADR 0010](adr/0010-story-archive-and-chroma.md)).
 
 ## Development workflow
 Each module is designed through questions and options, recorded in an ADR if it's

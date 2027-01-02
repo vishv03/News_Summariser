@@ -213,6 +213,12 @@ def posted_stories(conn: sqlite3.Connection) -> list[PostedStory]:
     ]
 
 
+def posted_at(conn: sqlite3.Connection, posted_id: int) -> datetime:
+    """Return when a story still on record was posted."""
+    row = conn.execute("SELECT posted_at FROM posted_stories WHERE id = ?", (posted_id,)).fetchone()
+    return datetime.fromisoformat(row[0])
+
+
 def digest_day(conn: sqlite3.Connection, day: date) -> DigestDay | None:
     """Return how far a day's digest got, or None if it never started."""
     row = conn.execute(
@@ -251,8 +257,8 @@ def record_header_sent(conn: sqlite3.Connection, day: date) -> None:
         conn.execute("UPDATE digest_days SET header_sent = 1 WHERE day = ?", (day.isoformat(),))
 
 
-def record_story_sent(conn: sqlite3.Connection, day: date, pick: Pick, now: datetime) -> None:
-    """Write one sent story to the posted record and count its slot, in one transaction."""
+def record_story_sent(conn: sqlite3.Connection, day: date, pick: Pick, now: datetime) -> int:
+    """Write one sent story to the posted record, count its slot and return its posted id."""
     # One transaction per story, right after its own send (ADR 0009): a crash between stories
     # leaves every sent story recorded, so a retry's selection skips it as a repeat.
     with conn:
@@ -261,16 +267,19 @@ def record_story_sent(conn: sqlite3.Connection, day: date, pick: Pick, now: date
             " VALUES (?, ?, ?, ?)",
             (_iso(now), pick.kind, pick.update_of, _iso(now)),
         )
+        posted_id = cursor.lastrowid
+        assert posted_id is not None  # always set after an INSERT
         conn.executemany(
             "INSERT INTO posted_articles (url_hash, source_id, posted_story_id, role)"
             " VALUES (?, ?, ?, 'posted')",
-            [(a.url_hash, a.source_id, cursor.lastrowid) for a in pick.story.articles],
+            [(a.url_hash, a.source_id, posted_id) for a in pick.story.articles],
         )
         # The column name comes from PickKind's fixed values, never from input.
         conn.execute(
             f"UPDATE digest_days SET {pick.kind}_sent = {pick.kind}_sent + 1 WHERE day = ?",
             (day.isoformat(),),
         )
+    return posted_id
 
 
 def finish_digest_day(

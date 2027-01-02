@@ -23,7 +23,7 @@ on:
         default: digest
 
 permissions:
-  contents: write # commit data/state.db
+  contents: write # commit data/state.db and data/archive/
   issues: write # open and close feed Issues (ADR 0005)
 
 # Every workflow that writes state.db joins this group, so two runs never clash (ADR 0004).
@@ -95,14 +95,16 @@ jobs:
           key: cache-db-${{ github.run_id }}-${{ github.run_attempt }}
 
       # Even after a failure: a re-run must see which stories were already sent (ADR 0009).
-      - name: Commit state.db
+      - name: Commit state.db and the archive
         if: always()
         run: |
           [ -f data/state.db ] || { echo "no state.db yet"; exit 0; }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/state.db
-          if git diff --cached --quiet; then echo "state.db unchanged"; exit 0; fi
+          # Missing until the first story is archived (ADR 0010).
+          if [ -d data/archive ]; then git add data/archive; fi
+          if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
           git commit -m "chore(state): $TASK run ${{ github.run_id }}"
           git pull --rebase
           git push

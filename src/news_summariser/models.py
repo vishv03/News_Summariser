@@ -238,14 +238,17 @@ class LoadedWord(BaseModel):
     )
 
 
+# Text, not a number: a JSON schema enum can't mix numbers with "insufficient".
+Lean = Literal["-2", "-1", "0", "+1", "+2", "insufficient"]
+
+
 class ArticleJudgment(BaseModel):
     """The judge's verdict on one article, following prompts/judge.md."""
 
     model_config = ConfigDict(frozen=True)
 
     article_id: str
-    # Text, not a number: a JSON schema enum can't mix numbers with "insufficient".
-    lean: Literal["-2", "-1", "0", "+1", "+2", "insufficient"]
+    lean: Lean
     reason: str | None = Field(
         default=None, description="Required for every score; null when lean is insufficient."
     )
@@ -309,3 +312,14 @@ class StoryWriteup(BaseModel):
         description="How international outlets framed it; null when none covered it."
     )
     differs: str = Field(description="The clearest difference between the sides' framing.")
+
+
+class SideFraming(BaseModel):
+    """How one side framed a story, as shown in its message."""
+
+    model_config = ConfigDict(frozen=True)
+
+    text: str
+    # True when this is the judge's take on one article, used because the write-up had no line for
+    # the side; False when it is the write-up's own summary of the side.
+    is_take: bool

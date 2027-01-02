@@ -74,10 +74,11 @@ The full design is in [docs/architecture.md](docs/architecture.md).
 - **A missed message is better than a duplicate.** If Telegram times out, the message isn't resent,
   because it may have arrived. ([ADR 0009](docs/adr/0009-telegram-delivery-and-idempotent-posting.md))
 - **Article text never enters this repo.** The committed database holds hashes, ids and counters.
-  Titles and summaries stay in a separate cache for 48 hours.
-  ([ADR 0005](docs/adr/0005-ingest-store-and-feed-health.md))
+  RSS summaries stay in a separate cache for 48 hours. Posted stories are archived with outlets'
+  headlines and links only. ([ADR 0005](docs/adr/0005-ingest-store-and-feed-health.md),
+  [ADR 0010](docs/adr/0010-story-archive-and-chroma.md))
 
-All nine decision records, with the options considered, are in [docs/adr](docs/adr/README.md).
+All ten decision records, with the options considered, are in [docs/adr](docs/adr/README.md).
 
 ## Try it
 
@@ -128,9 +129,10 @@ Actions secrets. The schedule is in [digest.yml](.github/workflows/digest.yml).
 config/               outlets with their usual lean, AI models, prices and budget
 prompts/              instructions for the judge and the write-up
 src/news_summariser/  the pipeline, one module per step
-tests/                155 tests; none call a paid API or post to Telegram
+tests/                166 tests; none call a paid API or post to Telegram
 docs/                 architecture and decision records
 data/state.db         links seen, feed health, posted stories and AI spend
+data/archive/         posted stories as monthly JSONL files
 ```
 
 ## Development

@@ -13,11 +13,19 @@ from pydantic import BaseModel, ConfigDict
 from telegram import Bot
 from telegram.error import TelegramError
 
-from news_summariser import budget, embed, judge, store, summarize
+from news_summariser import archive, budget, embed, judge, store, summarize
 from news_summariser.cluster import cluster
 from news_summariser.config import Settings, Source, load_settings, load_sources
 from news_summariser.ingest import run_ingest
-from news_summariser.models import DigestDay, FeedHealth, Pick, RenderedMessage, Selection
+from news_summariser.models import (
+    DigestDay,
+    FeedHealth,
+    JudgedStory,
+    Pick,
+    RenderedMessage,
+    Selection,
+    StoryWriteup,
+)
 from news_summariser.render import render_header, render_story
 from news_summariser.selection import (
     NON_WESTERN_SLOTS,
@@ -47,6 +55,9 @@ class Slot(BaseModel):
 
     pick: Pick | None
     message: RenderedMessage
+    # Kept for the archive, which needs what the message was made from (ADR 0010).
+    judged: JudgedStory | None = None
+    writeup: StoryWriteup | None = None
 
 
 class TelegramTarget(BaseModel):
@@ -147,16 +158,43 @@ def build(
                 now,
                 dev=dev,
             )
-        slots.append(Slot(pick=pick, message=render_story(pick, judged, writeup, sources, health)))
+        message = render_story(pick, judged, writeup, sources, health)
+        slots.append(Slot(pick=pick, message=message, judged=judged, writeup=writeup))
     return slots, selection
 
 
-def record_sent(state: sqlite3.Connection, day: date, slot: Slot) -> None:
-    """Record one sent slot in state.db straight away."""
+def record_sent(
+    state: sqlite3.Connection,
+    day: date,
+    slot: Slot,
+    sources: Mapping[str, Source],
+    now: datetime,
+) -> bool:
+    """Record one sent slot in state.db, then archive it; False if only the archiving failed."""
     if slot.pick is None:
         store.record_header_sent(state, day)
-    else:
-        store.record_story_sent(state, day, slot.pick, datetime.now(UTC))
+        return True
+    posted_id = store.record_story_sent(state, day, slot.pick, now)
+    try:
+        # Both dates come from posted_at, not the digest day: that is what state.db keeps, so an
+        # update always rebuilds exactly the key its earlier story was archived under.
+        key = archive.archive_key(digest_day_for(now), posted_id)
+        update_of = None
+        if (earlier := slot.pick.update_of) is not None:
+            earlier_day = digest_day_for(store.posted_at(state, earlier))
+            update_of = archive.archive_key(earlier_day, earlier)
+        archive.append_story(
+            archive.archive_entry(
+                key, update_of, day, slot.pick, slot.judged, slot.writeup, sources
+            ),
+            archive.ARCHIVE_DIR,
+        )
+    except Exception:
+        # Any error at all: the story is already posted, and the rest of the digest matters more
+        # than a complete archive (owner decision, ADR 0010).
+        log.exception("story %d was posted but not archived", posted_id)
+        return False
+    return True
 
 
 async def _send(
@@ -241,12 +279,15 @@ def run_digest(*, dry_run: bool, live: bool = False, now: datetime | None = None
             return 0
 
         assert target is not None
+        not_archived = 0
+
+        def on_sent(i: int) -> None:
+            nonlocal not_archived
+            if not record_sent(state, day, slots[i], sources, datetime.now(UTC)):
+                not_archived += 1
+
         try:
-            failed = asyncio.run(
-                _send(
-                    target, [s.message for s in slots], lambda i: record_sent(state, day, slots[i])
-                )
-            )
+            failed = asyncio.run(_send(target, [s.message for s in slots], on_sent))
         except TelegramError as e:
             # Bot() checks the token on start-up; anything else is caught per message.
             log.error("could not start the Telegram bot: %s", type(e).__name__)
@@ -258,4 +299,8 @@ def run_digest(*, dry_run: bool, live: bool = False, now: datetime | None = None
             return 1
         store.finish_digest_day(state, day, selection.chain_links, datetime.now(UTC))
         log.info("digest for %s sent: %d messages", day, len(slots))
+        if not_archived:
+            # The day is done, so nothing is posted twice; the failed run is only there to be seen.
+            log.error("%d posted stories are missing from the archive for good", not_archived)
+            return 1
         return 0
