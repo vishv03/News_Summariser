@@ -120,6 +120,20 @@ uv run --env-file .env python -m news_summariser ask "How did each side cover th
 `--search-only` lists the closest stories, and is free and needs no key. A full answer costs about $0.001,
 and `ask` stops at $0.10 a month. ([ADR 0011](docs/adr/0011-ask-command.md))
 
+#### Run it with Docker
+
+The image includes the language model and Chroma, so you don't need Python or uv. It takes about
+3.4 GB of disk. Run these from the project folder:
+
+```bash
+docker compose build
+docker compose run --rm ask --search-only "energy bill"
+docker compose run --rm ask "How did each side cover the energy bill?"
+```
+
+Your `data/` folder is shared with the container, and only `ANTHROPIC_API_KEY` is passed in from `.env`.
+On Linux, if your user id isn't 1000, add `--user "$(id -u):$(id -g)"` after `--rm`.
+
 ### Use your own keys
 
 Copy `.env.example` to `.env` and fill in the values. The bot doesn't load `.env` by itself, so pass it

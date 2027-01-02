@@ -58,6 +58,9 @@ between runs with `actions/cache`, so article text and RSS summaries never enter
   4. **Cite:** the API reports which section supports each claim, shown as numbered sources with
      links. Code marks state media with 🏛, so the model never has to.
 - Chroma is an optional install (`uv sync --extra ask`) that the daily workflow doesn't use.
+- **Docker:** the `Dockerfile` packages only `ask`, with the language model inside so search works
+  offline. `compose.yaml` shares `data/` with the container, so the index, spend log and $0.10 limit
+  are the same with or without Docker. The digest doesn't use the image.
 
 ## Modules
 

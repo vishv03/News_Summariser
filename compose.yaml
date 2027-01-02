@@ -1,0 +1,12 @@
+# docker compose run --rm ask "How did each side cover the energy bill?"
+services:
+  ask:
+    build: .
+    image: news-summariser-ask
+    volumes:
+      # The archive is read from here, and the index and spend log are written here. Sharing the
+      # folder keeps one $0.10 monthly limit, whether `ask` runs in Docker or not (ADR 0011).
+      - ./data:/app/data
+    environment:
+      # Only this key: the Telegram ones in .env aren't needed, so the container never sees them.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}

@@ -1,0 +1,9 @@
+# Only what the image needs gets in, so a secret or data file can't slip in by accident.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src
+!config
+!prompts
+**/__pycache__
